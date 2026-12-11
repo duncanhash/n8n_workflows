@@ -17,11 +17,11 @@ This repository contains production-ready AI automation workflows built in **n8n
   <tr>
     <td width="50%">
       <strong>n8n Canvas (The Logic)</strong><br>
-      <img src="screenshot/p1.png" alt="Shop Tracker Workflow">
+      <img src="shop_automation/screenshot/p1.png" alt="Shop Tracker Workflow">
     </td>
     <td width="50%">
       <strong>The Result (Google Sheets)</strong><br>
-      <img src="screenshot/sheets.png" alt="Shop Tracker Result">
+      <img src="shop_automation/screenshot/sheets.png" alt="Shop Tracker Result">
     </td>
   </tr>
 </table>
@@ -37,11 +37,11 @@ This repository contains production-ready AI automation workflows built in **n8n
   <tr>
     <td width="50%">
       <strong>n8n Canvas</strong><br>
-      <img src="screenshot/CRM.png" alt="Leads Analyzer Workflow">
+      <img src="auto_leads_analyzer/screenshot/CRM.png" alt="Leads Analyzer Workflow">
     </td>
     <td width="50%">
       <strong>Telegram Alert</strong><br>
-      <img src="screenshot/tele.jpeg" alt="Leads Analyzer Result">
+      <img src="auto_leads_analyzer/screenshot/tele.jpeg" alt="Leads Analyzer Result">
     </td>
   </tr>
 </table>
@@ -57,7 +57,7 @@ This repository contains production-ready AI automation workflows built in **n8n
   <tr>
     <td width="50%">
       <strong>n8n Canvas</strong><br>
-      <img src="screenshots/p1.png" alt="Gmail Agent Workflow">
+      <img src="gmail_auto_responder/screenshots/p1.png" alt="Gmail Agent Workflow">
     </td>
  
 

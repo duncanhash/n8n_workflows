@@ -57,7 +57,7 @@ This repository contains production-ready AI automation workflows built in **n8n
   <tr>
     <td width="50%">
       <strong>n8n Canvas</strong><br>
-      <img src="gmail_auto_responder/screenshots/p1.png" alt="Gmail Agent Workflow">
+      <img src="gmail_auto_responder/screenshots/p2.png" alt="Gmail Agent Workflow">
     </td>
  
 

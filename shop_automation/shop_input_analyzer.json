@@ -1,0 +1,657 @@
+{
+  "name": "shop_input_analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -992,
+        -336
+      ],
+      "id": "822f40d1-c7b3-4176-92e4-cb9e0463617d",
+      "name": "Telegram Trigger",
+      "webhookId": "8f6fb93b-2c75-4f59-9259-4cff1a722e34",
+      "credentials": {
+        "telegramApi": {
+          "id": "zJkCjLplB7S7TUkR",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "884a9c13-93e7-4e99-8442-b57a10e342b6",
+              "leftValue": "={{ $json.message.from.id }}",
+              "rightValue": "your_telegramID",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "60525a49-901f-4612-b9bc-8f7b48a0bcec",
+              "leftValue": "={{ $json.message.voice }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -800,
+        -336
+      ],
+      "id": "444b5ce6-9777-4d97-af36-d265e5ad4bc1",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{$json.message.voice.file_id}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -688,
+        -576
+      ],
+      "id": "20dd89ae-bd4b-4678-a907-adb3182d7206",
+      "name": "Get a file",
+      "webhookId": "456568be-f457-4671-b806-586607afcf70",
+      "credentials": {
+        "telegramApi": {
+          "id": "zJkCjLplB7S7TUkR",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "text": "What's in this audio?Listen to this audio of a Kenyan shopkeeper recording a transaction. Extract the customer name and the amount paid. Return the result as a strict JSON object with the keys: 'customer' (string) and 'amount' (number)",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -496,
+        -576
+      ],
+      "id": "83ab6259-614d-4e71-8b83-408934992fe1",
+      "name": "Analyze audio",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "8p9bqMML29lJGixe",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the standardized name from the Set node\nconst customerName = $('Edit Fields').item.json.customer_name;\nconst incomingAmount = $('Edit Fields').item.json.amount;\n\n// 2. Check if Google Sheets found a row\nlet existingDebt = 0;\nlet rowExists = false;\nlet rowNumber = null;\nconst sheetData = $input.first().json;\n\n// The sheet lookup is already case-insensitive now, but we check anyway\nif (sheetData && sheetData.name) {\n    existingDebt = parseFloat(sheetData.amount) || 0;\n    rowExists = true;\n    rowNumber = sheetData.row_number;\n}\n\n// 3. Determine Payment or Debt\nlet isPayment = false;\nconst rawText = $('Telegram Trigger').item.json.message.text;\nif (rawText) {\n    isPayment = rawText.toLowerCase().includes(\"paid\") || rawText.toLowerCase().includes(\"alilipa\") || rawText.toLowerCase().includes(\"pay\");\n} else if ($('Edit Fields').item.json.type === \"Debt_Payment\") {\n    isPayment = true;\n}\n\nlet newTotal = existingDebt;\nif (isPayment) {\n  newTotal = existingDebt - incomingAmount;\n} else {\n  newTotal = existingDebt + incomingAmount;\n}\n\n// 4. Output\nreturn [{\n  json: {\n    customer: customerName,\n    amount: newTotal,\n    date: new Date().toISOString(),\n    status: newTotal <= 0 ? \"Cleared\" : \"Unpaid\",\n    rowExists: rowExists,\n    row_number: rowNumber\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        -336
+      ],
+      "id": "4f088d6c-79c2-4242-9a84-0851de5d079e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the raw text from Gemini (which contains the JSON string)\nconst rawText = $input.first().json.content.parts[0].text;\n\n// 2. Clean the markdown backticks\nconst cleanJson = rawText.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n\nlet customer = \"Unknown\";\nlet amount = 0;\n\ntry {\n  // 3. Parse the string into real data\n  const parsed = JSON.parse(cleanJson);\n  customer = parsed.customer || \"Unknown\";\n  amount = parsed.amount || 0;\n} catch (e) {\n  // If Gemini failed to format it correctly, we fallback\n  customer = \"Needs Review\";\n}\n\n// 4. Return clean data, but ALSO keep the original Telegram message ID\n// so we can ask the shopkeeper to correct it if needed.\nreturn [{\n  json: {\n    customer: customer,\n    amount: amount,\n    type: \"Debt\", // Assuming voice notes are new debts for now\n    items: \"Voice Note\",\n    date: new Date().toISOString(),\n    needs_review: customer === \"Unknown\" || amount === 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        -576
+      ],
+      "id": "de29e9ee-ba9c-4dc2-a11a-ea6f9b1b63e8",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.message.text }}",
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"customer\": {\n      \"type\": \"string\",\n      \"description\": \"The name of the customer (e.g., Njuguna, Baba Jose)\"\n    },\n    \"amount\": {\n      \"type\": \"number\",\n      \"description\": \"The amount of money involved in the transaction\"\n    }\n  },\n  \"required\": [\"customer\", \"amount\"]\n}",
+        "options": {
+          "systemPromptTemplate": "Extract the customer name and amount. If the message says 'paid', 'alilipa', or 'payment', set a property called 'type' to 'Payment'. Otherwise, set 'type' to 'Debt'. Return ONLY JSON."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        -544,
+        -224
+      ],
+      "id": "1023f324-6948-49b0-8b45-6572cdee5c31",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -544,
+        -32
+      ],
+      "id": "26f0c9ff-cc06-43e6-a378-9c7104382501",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "8p9bqMML29lJGixe",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c234aa80-64b3-4766-a6c6-8bb2206a1555",
+              "leftValue": "={{ $json.rowExists }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        -336
+      ],
+      "id": "5be142f7-850b-4792-95f3-1b1a7023fc7e",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc",
+          "mode": "list",
+          "cachedResultName": "shop records",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 197760123,
+          "mode": "list",
+          "cachedResultName": "debts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc/edit#gid=197760123"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status()": "={{ $('Code in JavaScript').item.json.status }}",
+            "date": "={{ $('Code in JavaScript').item.json.date }}",
+            "amount": "={{ $('Code in JavaScript').item.json.amount }}",
+            "name": "={{ $('Code in JavaScript').item.json.customer }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status()",
+              "displayName": "status()",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        928,
+        -208
+      ],
+      "id": "7244c717-1a24-432a-9c68-1e19e4f6946d",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GQ2GZdrufMP24s1C",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc",
+          "mode": "list",
+          "cachedResultName": "shop records",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 197760123,
+          "mode": "list",
+          "cachedResultName": "debts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc/edit#gid=197760123"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "name",
+              "lookupValue": "={{ $json.customer_name }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        -336
+      ],
+      "id": "a11e6bd1-1e5a-4398-aa2f-cfc7838f5ddd",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GQ2GZdrufMP24s1C",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc",
+          "mode": "list",
+          "cachedResultName": "shop records",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 197760123,
+          "mode": "list",
+          "cachedResultName": "debts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZzQZgqi5Q41DN1GnloMCXfb8bUpHf6cQcgNZy0IW6fc/edit#gid=197760123"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.customer }}",
+            "amount": "={{ $json.amount }}",
+            "date": "={{ $now.setZone('Africa/Nairobi').toFormat('yyyy-MM-dd HH:mm') }}",
+            "status()": "={{ $json.status }}",
+            "row_number": "={{ $json.row_number }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status()",
+              "displayName": "status()",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        -528
+      ],
+      "id": "93e07cc4-e08d-4ba0-9bc7-903cded94328",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GQ2GZdrufMP24s1C",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -96,
+        -336
+      ],
+      "id": "482de27a-a55c-4d40-b494-884983588288",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15bb18c0-92fd-4fb1-b62c-66dab3e3965e",
+              "name": "customer_name",
+              "value": "={{ $json.output.customer.toUpperCase().trim()}}",
+              "type": "string"
+            },
+            {
+              "id": "a82b7879-ed8d-478e-b95a-a60089d0893f",
+              "name": "amount",
+              "value": "={{ $json.output.amount }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        128,
+        -336
+      ],
+      "id": "5e1eab7e-3d26-47f5-bcfb-6dc7c49a632e",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Analyze audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze audio": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        []
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6aa58617-d9e9-478e-85cc-a67775ae7d5c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fa798b27994719d52a09915715ef2912937dcf1fd415c7dd57b1a419f17f64d6"
+  },
+  "nodeGroups": [],
+  "id": "oUkGUjJYPrCMU79f",
+  "tags": []
+}

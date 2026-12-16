@@ -72,7 +72,7 @@ This repository contains production-ready AI automation workflows built in **n8n
 
 ##  How to Use These Workflows
 
-1. Navigate to the `/workflows` folder in this repository.
+1. Navigate to any folder in this repository.
 2. Download the `.json` file for the workflow you want to use.
 3. In your n8n instance, go to **Workflows** -> **Add Workflow** -> **Import from File**.
 4. **Important:** Once imported, the workflow will show missing credentials. You will need to connect your own Telegram Bot Token, Google Gemini API Key, and Google Sheets OAuth credentials.
@@ -86,5 +86,5 @@ I build custom automation systems that save businesses time and money. If you ne
 
 * **Email:** gitauduncan333@gmail.com
 * **Upwork:** https://www.upwork.com/freelancers/~01c095159d0ef69730?mp_source=share
-* **fiver**:** https://www.fiverr.com/users/danteozio
+* **fiverr:** https://www.fiverr.com/users/danteozio
 * **LinkedIn:** www.linkedin.com/in/duncangitau

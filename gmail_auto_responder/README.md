@@ -2,6 +2,6 @@
 
 ## Screenshots
 
-![Telegram workflow](screenshots/Screenshot%202026-12-01%20175421.png)
+![Telegram workflow](screenshots/p1.png)
 
-![Gmail auto-responder workflow](screenshots/Screenshot%202026-12-01%20175500.png)
+![Gmail auto-responder workflow](p2.png)
